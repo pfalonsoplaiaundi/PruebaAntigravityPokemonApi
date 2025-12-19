@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pokemon Tailwind Explorer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    screens: {
+                        '3xl': '1920px',
+                        '4xl': '2560px',
+                    },
+                    maxWidth: {
+                        '8xl': '88rem',
+                        '9xl': '96rem',
+                        '4k': '2400px',
+                    },
+                    colors: {
+                        primary: '#6366f1',
+                        secondary: '#a855f7',
+                        accent: '#f43f5e',
+                        'dark-bg': '#0f172a',
+                        'card-bg': 'rgba(30, 41, 59, 0.7)',
+                    }
+                }
+            }
+        }
+    </script>
+    <style type="text/tailwindcss">
+        @layer components {
+            .type-badge {
+                @apply inline-block px-2 py-1 rounded-md text-[0.7rem] font-bold uppercase m-0.5 bg-white/10;
+            }
+            .segmented-option {
+                @apply flex-1 flex items-center justify-center cursor-pointer z-10 text-slate-400 transition-colors duration-300;
+            }
+            .segmented-option.active {
+                @apply text-white;
+            }
+            .btn-pagination {
+                @apply bg-gradient-to-br from-primary to-secondary text-white px-4 py-2 rounded-xl font-semibold shadow-lg shadow-primary/30 transition-all duration-300 hover:-translate-y-1 hover:scale-105 active:translate-y-0 disabled:opacity-30 disabled:cursor-not-allowed disabled:transform-none;
+            }
+            .page-btn {
+                @apply bg-white/5 border border-white/10 text-slate-200 px-3 py-2 rounded-xl transition-all duration-300 hover:bg-white/10;
+            }
+            .page-btn.active {
+                @apply bg-gradient-to-br from-primary to-secondary border-transparent text-white shadow-lg shadow-primary/50;
+            }
+        }
+        
+        .indicator-transition {
+            transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        
+        /* Progressive Accordion Fix: Using CSS Grid for height transition */
+        .accordion-wrapper {
+            display: grid;
+            grid-template-rows: 0fr;
+            transition: grid-template-rows 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        
+        .accordion-item.active .accordion-wrapper {
+            grid-template-rows: 1fr;
+        }
+
+        .accordion-content {
+            overflow: hidden;
+        }
+
+        /* Improved Scrollbar for Table Mode */
+        .custom-scrollbar::-webkit-scrollbar {
+            height: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: rgba(255,255,255,0.05);
+            border-radius: 10px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: var(--primary-color);
+            border-radius: 10px;
+        }
+
+        /* Card Proportions - Flexible with Golden Ratio Bounds */
+        .card-poker {
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+            /* Prefer Golden Ratio portrait, but allow growth/shrink */
+            aspect-ratio: 1 / 1.618;
+            min-height: min-content;
+            max-height: calc(100vw * 1.618); /* Default big limit */
+        }
+        
+        /* Specific proportions per user: if too wide or too tall, clamp */
+        @supports (aspect-ratio: 1) {
+            .card-poker {
+                /* Card should never be wider than 1.618 x Height */
+                /* Card should never be taller than 1.618 x Width */
+                /* Setting a flexible content-based layout */
+                height: auto;
+                min-height: 100%; /* Fill cell if needed, but grid will handle it */
+            }
+        }
+
+        /* Fix unreadable select options in dark mode */
+        select option {
+            background-color: #0f172a;
+            color: #f1f5f9;
+        }
+        
+        /* Unified Range Visuals - Cordon Effect */
+        .range-container {
+            @apply flex flex-col gap-4 p-4 bg-white/[0.03] rounded-[1.5rem] border border-white/[0.05];
+        }
+
+        .dual-range-wrapper {
+            position: relative;
+            height: 20px;
+            display: flex;
+            align-items: center;
+        }
+
+        .dual-range-slider {
+            position: absolute;
+            width: 100%;
+            pointer-events: none;
+            appearance: none;
+            background: none;
+        }
+
+        .dual-range-slider::-webkit-slider-thumb {
+            pointer-events: auto;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #6366f1;
+            cursor: pointer;
+            border: 2px solid #fff;
+            box-shadow: 0 0 15px rgba(99, 102, 241, 0.6);
+            position: relative;
+            z-index: 2;
+            transition: transform 0.2s, background 0.2s;
+        }
+
+        .dual-range-slider::-webkit-slider-thumb:hover {
+            transform: scale(1.25);
+            background: #a855f7;
+            z-index: 10;
+        }
+
+        .dual-range-slider:active::-webkit-slider-thumb {
+            z-index: 10;
+        }
+
+        .dual-range-slider::-webkit-slider-runnable-track {
+            height: 6px;
+            background: rgba(255, 255, 255, 0.08); /* Minimal track, the 'cordon' feel */
+            border-radius: 3px;
+        }
+
+        /* The 'cordon' track highlighting could go here if needed, but keeping it simple for now */
+    </style>
+</head>
+
+<body class="bg-dark-bg text-slate-100 min-h-screen selection:bg-primary/30">
+    <div
+        class="fixed inset-0 pointer-events-none bg-[radial-gradient(at_0%_0%,rgba(99,102,241,0.15)_0px,transparent_50%),radial-gradient(at_100%_0%,rgba(168,85,247,0.15)_0px,transparent_50%)]">
+    </div>
+
+    <!-- Filter Sidebar Overlay -->
+    <div id="filter-drawer-overlay" onclick="toggleFilterDrawer()"
+        class="fixed inset-0 bg-black/60 backdrop-blur-sm z-[60] hidden opacity-0 transition-opacity duration-300">
+    </div>
+
+    <!-- Filter Sidebar Drawer -->
+    <div id="filter-drawer"
+        class="fixed top-0 right-0 h-full w-full max-w-sm bg-dark-bg/95 backdrop-blur-2xl border-l border-white/5 z-[70] transform translate-x-full transition-transform duration-500 ease-in-out">
+        <div class="p-8 h-full flex flex-col">
+            <div class="flex items-center justify-between mb-10 border-b border-white/5 pb-6">
+                <div class="flex items-center gap-3 text-primary">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+                    </svg>
+                    <h2 class="text-xl font-black uppercase tracking-widest">Filters</h2>
+                </div>
+                <button onclick="toggleFilterDrawer()"
+                    class="p-2 hover:bg-white/5 rounded-xl text-slate-400 hover:text-white transition-colors">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path d="M6 18L18 6M6 6l12 12" stroke-width="2.5" stroke-linecap="round"
+                            stroke-linejoin="round" />
+                    </svg>
+                </button>
+            </div>
+
+            <div class="flex-1 overflow-y-auto custom-scrollbar pr-2 flex flex-col gap-10">
+                <!-- Type Select -->
+                <div class="flex flex-col gap-3">
+                    <label class="text-[10px] font-black uppercase tracking-widest text-slate-500">Pokémon Type</label>
+                    <select id="filter-type" onchange="handleFilterChange()"
+                        class="bg-white/5 border border-white/10 rounded-2xl px-5 py-4 outline-none focus:border-primary transition-all appearance-none cursor-pointer">
+                        <option value="">All Types</option>
+                    </select>
+                </div>
+
+                <!-- Region Select -->
+                <div class="flex flex-col gap-3">
+                    <label class="text-[10px] font-black uppercase tracking-widest text-slate-500">Native Region</label>
+                    <select id="filter-region" onchange="handleFilterChange()"
+                        class="bg-white/5 border border-white/10 rounded-2xl px-5 py-4 outline-none focus:border-primary transition-all appearance-none cursor-pointer">
+                        <option value="">All Regions</option>
+                    </select>
+                </div>
+
+                <!-- Height Range Filter -->
+                <div class="range-container">
+                    <label class="text-[10px] font-black uppercase tracking-widest text-slate-500">Height Range
+                        (meters)</label>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div class="flex flex-col gap-1">
+                            <span class="text-[8px] font-bold text-slate-600 uppercase ml-1">Minimum</span>
+                            <input type="text" id="input-min-h" placeholder="0.0"
+                                oninput="handlePreciseInput('h', 'min')"
+                                class="bg-black/40 border border-white/10 rounded-xl px-4 py-2 text-sm font-bold outline-none focus:border-primary transition-all">
+                        </div>
+                        <div class="flex flex-col gap-1">
+                            <span class="text-[8px] font-bold text-slate-600 uppercase ml-1">Maximum</span>
+                            <input type="text" id="input-max-h" placeholder="20.0"
+                                oninput="handlePreciseInput('h', 'max')"
+                                class="bg-black/40 border border-white/10 rounded-xl px-4 py-2 text-sm font-bold outline-none focus:border-primary transition-all">
+                        </div>
+                    </div>
+                    <div class="dual-range-wrapper mt-6">
+                        <input type="range" id="filter-min-h" min="0" max="200" value="0"
+                            oninput="handleSliderSync('h', 'min')" class="dual-range-slider" style="z-index: 3;">
+                        <input type="range" id="filter-max-h" min="0" max="200" value="200"
+                            oninput="handleSliderSync('h', 'max')" class="dual-range-slider" style="z-index: 2;">
+                    </div>
+                </div>
+
+                <!-- Weight Range Filter -->
+                <div class="range-container">
+                    <label class="text-[10px] font-black uppercase tracking-widest text-slate-500">Weight Range
+                        (kilograms)</label>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div class="flex flex-col gap-1">
+                            <span class="text-[8px] font-bold text-slate-600 uppercase ml-1">Minimum</span>
+                            <input type="text" id="input-min-w" placeholder="0.0"
+                                oninput="handlePreciseInput('w', 'min')"
+                                class="bg-black/40 border border-white/10 rounded-xl px-4 py-2 text-sm font-bold outline-none focus:border-primary transition-all">
+                        </div>
+                        <div class="flex flex-col gap-1">
+                            <span class="text-[8px] font-bold text-slate-600 uppercase ml-1">Maximum</span>
+                            <input type="text" id="input-max-w" placeholder="1000.0"
+                                oninput="handlePreciseInput('w', 'max')"
+                                class="bg-black/40 border border-white/10 rounded-xl px-4 py-2 text-sm font-bold outline-none focus:border-primary transition-all">
+                        </div>
+                    </div>
+                    <div class="dual-range-wrapper mt-6">
+                        <input type="range" id="filter-min-w" min="0" max="10000" value="0"
+                            oninput="handleSliderSync('w', 'min')" class="dual-range-slider" style="z-index: 3;">
+                        <input type="range" id="filter-max-w" min="0" max="10000" value="10000"
+                            oninput="handleSliderSync('w', 'max')" class="dual-range-slider" style="z-index: 2;">
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-auto border-t border-white/5 pt-8">
+                <button onclick="resetFilters()"
+                    class="w-full bg-primary/10 hover:bg-primary text-primary hover:text-white border border-primary/20 hover:border-primary py-4 rounded-2xl font-black uppercase text-xs tracking-[0.2em] transition-all shadow-lg hover:shadow-primary/30">
+                    Reset All Filters
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="relative z-10 w-full max-w-7xl 3xl:max-w-8xl 4xl:max-w-4k mx-auto px-4 py-8 md:py-12 3xl:py-20">
+        <div class="bg-card-bg backdrop-blur-xl rounded-[2rem] border border-white/5 shadow-2xl p-4 md:p-8 3xl:p-16">
+            <!-- Header -->
+            <header class="flex flex-col items-center gap-6 mb-8 3xl:mb-12">
+                <h1
+                    class="text-4xl md:text-6xl 4xl:text-9xl font-black tracking-tighter text-transparent bg-clip-text bg-gradient-to-r from-primary to-secondary">
+                    PokéExplorer
+                </h1>
+
+                <div class="flex flex-col items-center gap-3">
+                    <div
+                        class="segmented-control bg-black/40 p-1 rounded-2xl flex relative border border-white/5 w-48 h-12 shadow-inner">
+                        <div id="indicator"
+                            class="indicator-transition absolute left-1 top-1 w-[calc(33.33%-4px)] h-[calc(100%-8px)] bg-gradient-to-br from-primary to-secondary rounded-xl z-0 shadow-lg shadow-primary/40">
+                        </div>
+                        <div class="segmented-option active" onclick="setViewMode(0)" id="opt-0">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path d="M3 6h18M3 12h18M3 18h18" />
+                            </svg>
+                        </div>
+                        <div class="segmented-option" onclick="setViewMode(1)" id="opt-1">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <rect x="3" y="3" width="7" height="7" />
+                                <rect x="14" y="3" width="7" height="7" />
+                                <rect x="14" y="14" width="7" height="7" />
+                                <rect x="3" y="14" width="7" height="7" />
+                            </svg>
+                        </div>
+                        <div class="segmented-option" onclick="setViewMode(2)" id="opt-2">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path d="M4 6h16M4 12h16M4 18h16M7 6v12M17 6v12" />
+                            </svg>
+                        </div>
+                    </div>
+                    <span id="current-view-label"
+                        class="text-[10px] font-black uppercase tracking-widest text-slate-500 mt-2">Mode: Table</span>
+                </div>
+            </header>
+
+            <!-- Toolbar: Search + Mobile Filter Button -->
+            <div class="flex flex-col md:flex-row gap-4 mb-12">
+                <div class="flex-1 relative group">
+                    <div class="absolute inset-y-0 left-0 pl-5 flex items-center pointer-events-none">
+                        <svg class="h-5 w-5 text-slate-500 group-focus-within:text-primary transition-colors"
+                            fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                        </svg>
+                    </div>
+                    <input type="text" id="filter-name" placeholder="Search Pokemon by name..."
+                        oninput="handleFilterChange()"
+                        class="w-full bg-white/5 border border-white/5 rounded-[1.5rem] pl-14 pr-6 py-5 outline-none focus:border-primary focus:bg-white/[0.08] transition-all text-lg font-bold placeholder:text-slate-600">
+                </div>
+                <button onclick="toggleFilterDrawer()"
+                    class="flex items-center justify-center gap-3 px-10 py-5 bg-white/5 border border-white/5 rounded-[1.5rem] font-black uppercase tracking-widest text-xs hover:bg-white/10 hover:border-primary/30 transition-all text-slate-300 hover:text-white active:scale-95 shadow-lg">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+                    </svg>
+                    <span>Advanced Filters</span>
+                </button>
+            </div>
+
+            <!-- Content Area -->
+            <div id="data-container" class="min-h-[400px] transition-all duration-500 overflow-x-auto">
+                <!-- Dynamic Content Load -->
+            </div>
+
+            <!-- Footer / Pagination -->
+            <footer class="mt-12 flex flex-col items-center gap-8">
+                <div class="flex flex-wrap justify-center items-center gap-3 sm:gap-6">
+                    <button id="prev-btn" onclick="changePage(-1)" class="btn-pagination">Prev</button>
+                    <div id="page-numbers" class="flex gap-2"></div>
+                    <button id="next-btn" onclick="changePage(1)" class="btn-pagination">Next</button>
+                </div>
+
+                <div class="flex flex-wrap justify-center items-center gap-4">
+                    <select id="size-select" onchange="changeSize()"
+                        class="bg-black/40 border border-white/10 rounded-xl px-4 py-2 outline-none focus:border-primary transition-colors">
+                        <option value="10">10 per page</option>
+                        <option value="25">25 per page</option>
+                        <option value="50">50 per page</option>
+                        <option value="100">100 per page</option>
+                    </select>
+
+                    <div class="flex items-center gap-2">
+                        <input type="number" id="page-input" min="1" placeholder="Page"
+                            class="bg-black/40 border border-white/10 rounded-xl px-4 py-2 w-20 outline-none focus:border-primary transition-colors">
+                        <button onclick="goToPageInput()"
+                            class="bg-white/10 hover:bg-white/20 px-4 py-2 rounded-xl transition-colors font-bold uppercase text-xs tracking-widest">Go</button>
+                    </div>
+                </div>
+            </footer>
+        </div>
+    </div>
+
+    <!-- Details Modal -->
+    <div id="detail-modal"
+        class="fixed inset-0 z-[100] hidden items-center justify-center px-4 backdrop-blur-sm transition-all duration-300 bg-black/80 opacity-0"
+        onclick="closeModal(event)">
+        <div class="modal-content bg-slate-900 border border-white/10 rounded-[2.5rem] 4xl:rounded-[4rem] w-full max-w-lg 4xl:max-w-7xl p-8 4xl:p-24 relative scale-90 transition-transform duration-300 shadow-2xl"
+            onclick="event.stopPropagation()">
+            <button onclick="closeModalDirect()"
+                class="absolute top-6 right-6 4xl:top-12 4xl:right-12 text-slate-500 hover:text-white transition-colors">
+                <svg class="w-8 h-8 4xl:w-20 4xl:h-20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+            </button>
+            <div id="modal-body" class="flex flex-col items-center w-full"></div>
+        </div>
+    </div>
+
+    <script>
+        let currentPage = 1;
+        let totalPages = 1;
+        let pageSize = 10;
+        let currentData = [];
+        let currentMode = 0; // 0: Table, 1: Cards, 2: Accordion
+        let filterTimeout;
+
+        const VIEW_MODES = ["Table", "Cards", "Accordion"];
+
+        function toggleFilterDrawer() {
+            const drawer = document.getElementById('filter-drawer');
+            const overlay = document.getElementById('filter-drawer-overlay');
+            const isOpen = !drawer.classList.contains('translate-x-full');
+
+            if (isOpen) {
+                drawer.classList.add('translate-x-full');
+                overlay.classList.add('opacity-0');
+                setTimeout(() => overlay.classList.add('hidden'), 300);
+                document.body.style.overflow = '';
+            } else {
+                overlay.classList.remove('hidden');
+                setTimeout(() => overlay.classList.remove('opacity-0'), 10);
+                drawer.classList.remove('translate-x-full');
+                document.body.style.overflow = 'hidden';
+            }
+        }
+
+        async function init() {
+            await fetchFilterOptions();
+            resetFilters(); // Initialize ranges
+            await updateMaxPages();
+            fetchPokemons();
+        }
+
+        async function fetchFilterOptions() {
+            try {
+                const res = await fetch('/api/pokemon/filter-options');
+                const options = await res.json();
+
+                const typeSelect = document.getElementById('filter-type');
+                options.types.forEach(t => {
+                    const opt = document.createElement('option');
+                    opt.value = t;
+                    opt.textContent = t.charAt(0).toUpperCase() + t.slice(1);
+                    typeSelect.appendChild(opt);
+                });
+
+                const regionSelect = document.getElementById('filter-region');
+                options.regions.forEach(r => {
+                    const opt = document.createElement('option');
+                    opt.value = r;
+                    opt.textContent = r;
+                    regionSelect.appendChild(opt);
+                });
+            } catch (e) {
+                console.error("Filter options failed", e);
+            }
+        }
+
+        // Synchronous helpers
+        function parseNumeric(val) {
+            if (!val) return 0;
+            // Handle both . and , as decimal separators
+            const normalized = val.toString().replace(',', '.');
+            return parseFloat(normalized) || 0;
+        }
+
+        function handleSliderSync(type, bound) {
+            const minSlider = document.getElementById(`filter-min-${type}`);
+            const maxSlider = document.getElementById(`filter-max-${type}`);
+            const minInput = document.getElementById(`input-min-${type}`);
+            const maxInput = document.getElementById(`input-max-${type}`);
+
+            let minVal = parseInt(minSlider.value);
+            let maxVal = parseInt(maxSlider.value);
+
+            // Enforce "Cordon" constraint (min <= max)
+            if (bound === 'min' && minVal > maxVal) {
+                minSlider.value = maxVal;
+                minVal = maxVal;
+            } else if (bound === 'max' && maxVal < minVal) {
+                maxSlider.value = minVal;
+                maxVal = minVal;
+            }
+
+            // Adjust z-index so the active thumb is always on top
+            if (bound === 'min') minSlider.style.zIndex = "4";
+            else maxSlider.style.zIndex = "4";
+
+            // Siblings
+            const otherBound = bound === 'min' ? 'max' : 'min';
+            document.getElementById(`filter-${otherBound}-${type}`).style.zIndex = "2";
+
+            minInput.value = (minVal / 10).toFixed(1);
+            maxInput.value = (maxVal / 10).toFixed(1);
+            handleFilterChange();
+        }
+
+        function handlePreciseInput(type, bound) {
+            const input = document.getElementById(`input-${bound}-${type}`);
+            const slider = document.getElementById(`filter-${bound}-${type}`);
+            const val = parseNumeric(input.value);
+            slider.value = Math.round(val * 10);
+            handleFilterChange();
+        }
+
+        function handleFilterChange() {
+            // No direct label update needed as inputs show the values now
+            clearTimeout(filterTimeout);
+            filterTimeout = setTimeout(async () => {
+                currentPage = 1;
+                await updateMaxPages();
+                await fetchPokemons();
+            }, 300);
+        }
+
+        function resetFilters() {
+            document.getElementById('filter-name').value = '';
+            document.getElementById('filter-type').value = '';
+            document.getElementById('filter-region').value = '';
+
+            const ranges = [
+                { id: 'h', min: 0, max: 200 },
+                { id: 'w', min: 0, max: 10000 }
+            ];
+
+            ranges.forEach(r => {
+                const minS = document.getElementById(`filter-min-${r.id}`);
+                const maxS = document.getElementById(`filter-max-${r.id}`);
+                const minI = document.getElementById(`input-min-${r.id}`);
+                const maxI = document.getElementById(`input-max-${r.id}`);
+
+                minS.value = r.min;
+                maxS.value = r.max;
+                minI.value = (r.min / 10).toFixed(1);
+                maxI.value = (r.max / 10).toFixed(1);
+            });
+
+            handleFilterChange();
+        }
+
+        function getFilterParams() {
+            const params = new URLSearchParams();
+            const name = document.getElementById('filter-name').value;
+            const type = document.getElementById('filter-type').value;
+            const region = document.getElementById('filter-region').value;
+            const minH = document.getElementById('filter-min-h').value;
+            const maxH = document.getElementById('filter-max-h').value;
+            const minW = document.getElementById('filter-min-w').value;
+            const maxW = document.getElementById('filter-max-w').value;
+
+            if (name) params.append('name', name);
+            if (type) params.append('type', type);
+            if (region) params.append('region', region);
+            if (minH > 0) params.append('minH', minH);
+            if (maxH < 200) params.append('maxH', maxH);
+            if (minW > 0) params.append('minW', minW);
+            if (maxW < 10000) params.append('maxW', maxW);
+
+            return params.toString();
+        }
+
+        async function updateMaxPages() {
+            try {
+                const filters = getFilterParams();
+                const response = await fetch(`/api/pokemon/max-pages?size=${pageSize}${filters ? '&' + filters : ''}`);
+                if (response.ok) {
+                    totalPages = parseInt(await response.text());
+                    document.getElementById('page-input').max = totalPages;
+                    renderPagination();
+                }
+            } catch (e) { console.error(e); }
+        }
+
+        function setViewMode(mode) {
+            currentMode = mode;
+            const indicator = document.getElementById('indicator');
+            indicator.style.transform = `translateX(${mode * 100}%)`;
+
+            for (let i = 0; i < 3; i++) {
+                const opt = document.getElementById(`opt-${i}`);
+                if (opt) opt.classList.toggle('active', i === mode);
+            }
+
+            const label = document.getElementById('current-view-label');
+            if (label) label.textContent = `Mode: ${VIEW_MODES[currentMode]}`;
+            renderData();
+        }
+
+        async function fetchPokemons() {
+            const container = document.getElementById('data-container');
+            container.innerHTML = `
+                <div class="flex flex-col items-center justify-center h-64 gap-4 text-primary">
+                    <div class="w-12 h-12 border-4 border-white/10 border-t-primary rounded-full animate-spin"></div>
+                    <span class="font-bold uppercase tracking-widest text-xs animate-pulse">Scanning Database...</span>
+                </div>
+            `;
+
+            try {
+                const filters = getFilterParams();
+                const response = await fetch(`/api/pokemon/xml?page=${currentPage}&size=${pageSize}${filters ? '&' + filters : ''}`, {
+                    headers: { 'Accept': 'application/xml' }
+                });
+                if (!response.ok) throw new Error('Query failed');
+
+                const text = await response.text();
+                const parser = new DOMParser();
+                const xmlDoc = parser.parseFromString(text, "text/xml");
+
+                parseXmlData(xmlDoc);
+                renderData();
+                renderPagination();
+            } catch (error) {
+                container.innerHTML = `<div class="bg-accent/10 text-accent p-6 rounded-2xl text-center border border-accent/20">Error: ${error.message}</div>`;
+            }
+        }
+
+        function parseXmlData(xmlDoc) {
+            currentData = [];
+            const pokemons = xmlDoc.getElementsByTagName("pokemon");
+            Array.from(pokemons).forEach(p => {
+                currentData.push({
+                    id: p.getAttribute("id"),
+                    tipos: p.getAttribute("tipos").split(','),
+                    nombre: p.getElementsByTagName("nombre")[0]?.textContent || "Unknown",
+                    region: p.getElementsByTagName("region")[0]?.textContent || "Unknown",
+                    imageUrl: p.getElementsByTagName("imageUrl")[0]?.textContent || ""
+                });
+            });
+        }
+
+        function renderData() {
+            const container = document.getElementById('data-container');
+            if (currentData.length === 0) return;
+
+            if (currentMode === 0) renderAsTable(container);
+            else if (currentMode === 1) renderAsCards(container);
+            else renderAsAccordion(container);
+        }
+
+        function renderAsTable(container) {
+            container.className = "min-h-[400px] transition-all duration-500 overflow-hidden md:overflow-x-auto custom-scrollbar pb-4";
+            let html = `
+                <table class="w-full text-left border-separate border-spacing-y-4 md:border-spacing-y-2">
+                    <thead class="hidden md:table-header-group">
+                        <tr class="text-xs uppercase tracking-widest text-slate-500 font-bold 4xl:text-xl">
+                            <th class="px-6 py-4">ID</th>
+                            <th class="px-6 py-4">Name</th>
+                            <th class="px-6 py-4">Types</th>
+                            <th class="px-6 py-4">Region</th>
+                        </tr>
+                    </thead>
+                    <tbody class="text-sm font-medium 4xl:text-2xl">`;
+            currentData.forEach(p => {
+                html += `
+                    <tr onclick="openDetail(${p.id})" class="block md:table-row bg-white/5 hover:bg-white/[0.08] transition-colors cursor-pointer group rounded-2xl md:rounded-none overflow-hidden p-4 md:p-0 mb-4 md:mb-0 border border-white/5 md:border-none">
+                        <td class="flex justify-between items-center py-2 md:table-cell md:px-6 md:py-4 md:rounded-l-2xl text-primary font-black border-b border-white/5 md:border-none">
+                            <span class="md:hidden text-[10px] uppercase text-slate-500 tracking-tighter">ID</span>
+                            <span>#${p.id}</span>
+                        </td>
+                        <td class="flex justify-between items-center py-2 md:table-cell md:px-6 md:py-4 capitalize font-bold text-slate-100 border-b border-white/5 md:border-none">
+                            <span class="md:hidden text-[10px] uppercase text-slate-500 tracking-tighter">Name</span>
+                            <span>${p.nombre}</span>
+                        </td>
+                        <td class="flex justify-between items-center py-2 md:table-cell md:px-6 md:py-4 border-b border-white/5 md:border-none">
+                            <span class="md:hidden text-[10px] uppercase text-slate-500 tracking-tighter">Types</span>
+                            <div>${p.tipos.map(t => `<span class="type-badge 4xl:text-lg 4xl:px-4 4xl:py-2">${t}</span>`).join('')}</div>
+                        </td>
+                        <td class="flex justify-between items-center py-2 md:table-cell md:px-6 md:py-4 md:rounded-r-2xl text-slate-400 group-hover:text-slate-200 transition-colors">
+                            <span class="md:hidden text-[10px] uppercase text-slate-500 tracking-tighter">Region</span>
+                            <span>${p.region}</span>
+                        </td>
+                    </tr>`;
+            });
+            html += `</tbody></table>`;
+            container.innerHTML = html;
+        }
+
+        function renderAsCards(container) {
+            /* Grid Breakpoints: Mobile 1, Tablet 2, PC 4, 4K 8 */
+            let html = `<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 4xl:grid-cols-8 gap-8 items-start">`;
+            currentData.forEach(p => {
+                html += `
+                    <div onclick="openDetail(${p.id})" class="card-poker bg-white/5 p-5 4xl:p-14 rounded-2xl border border-white/5 hover:border-primary/50 hover:bg-white/[0.08] transition-all hover:-translate-y-2 cursor-pointer group text-center overflow-hidden">
+                        <span class="self-start text-[8px] 4xl:text-xl font-black text-primary/40 group-hover:text-primary mb-2">#${p.id}</span>
+                        <div class="flex-1 flex items-center justify-center p-2">
+                            <img src="${p.imageUrl}" class="max-w-full max-h-[80%] object-contain filter drop-shadow-xl group-hover:scale-110 transition-transform duration-500">
+                        </div>
+                        <div class="mt-auto">
+                            <h3 class="capitalize text-xs md:text-sm 4xl:text-4xl font-black tracking-tight line-clamp-1">${p.nombre}</h3>
+                            <div class="text-slate-500 text-[8px] 4xl:text-lg font-bold uppercase tracking-widest mt-0.5">${p.region}</div>
+                            <div class="mt-4 flex flex-wrap justify-center gap-1">${p.tipos.map(t => `<span class="type-badge 4xl:text-lg">${t}</span>`).join('')}</div>
+                        </div>
+                    </div>`;
+            });
+            html += `</div>`;
+            container.innerHTML = html;
+        }
+
+        function renderAsAccordion(container) {
+            let html = `<div class="flex flex-col gap-3 4xl:gap-8">`;
+            currentData.forEach(p => {
+                html += `
+                    <div class="accordion-item bg-white/5 border border-white/5 rounded-2xl overflow-hidden shadow-lg transition-all duration-300" id="acc-${p.id}">
+                        <div class="flex items-center justify-between p-4 md:p-6 4xl:p-12 cursor-pointer hover:bg-white/5 transition-colors group" onclick="toggleAccordion(${p.id})">
+                            <div class="flex items-center gap-4 md:gap-6 4xl:gap-12">
+                                <span class="font-black text-primary/40 w-8 md:w-10 text-[10px] md:text-xs 4xl:text-2xl pt-1 group-hover:text-primary transition-colors">#${p.id}</span>
+                                <span class="capitalize font-black tracking-tight text-sm md:text-base 4xl:text-5xl group-hover:text-white transition-colors">${p.nombre}</span>
+                            </div>
+                            <span class="acc-icon text-primary transition-transform duration-300">
+                                <svg class="w-6 h-6 4xl:w-12 4xl:h-12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v12M6 12h12"/></svg>
+                            </span>
+                        </div>
+                        <div class="accordion-wrapper">
+                            <div class="accordion-content bg-black/30 flex flex-col md:flex-row items-center md:gap-8 border-t border-white/5">
+                                <div class="p-6 md:p-8 4xl:p-16">
+                                    <img src="${p.imageUrl}" class="w-32 h-32 md:w-48 md:h-48 4xl:w-80 4xl:h-80 object-contain drop-shadow-2xl">
+                                </div>
+                                <div class="flex-1 p-6 md:p-8 4xl:p-16 text-center md:text-left">
+                                    <div class="mb-4">
+                                        <p class="text-[10px] 4xl:text-xl font-bold uppercase tracking-widest text-slate-500 mb-1">Native Region</p>
+                                        <p class="text-lg 4xl:text-4xl font-black text-slate-100">${p.region}</p>
+                                    </div>
+                                    <div class="flex flex-wrap justify-center md:justify-start gap-1 mb-8 4xl:gap-4">${p.tipos.map(t => `<span class="type-badge px-3 py-1.5 4xl:px-8 4xl:py-4 4xl:text-xl">${t}</span>`).join('')}</div>
+                                    <button onclick="openDetail(${p.id})" class="text-[10px] 4xl:text-xl font-black uppercase tracking-widest border border-primary/30 hover:border-primary px-8 py-3 4xl:px-16 4xl:py-8 rounded-full bg-primary/10 hover:bg-primary hover:text-white transition-all shadow-lg shadow-primary/20">View Detailed Dossier</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>`;
+            });
+            html += `</div>`;
+            container.innerHTML = html;
+        }
+
+        function toggleAccordion(id) {
+            const items = document.querySelectorAll('.accordion-item');
+            items.forEach(item => {
+                const icon = item.querySelector('.acc-icon');
+                if (item.id === `acc-${id}`) {
+                    const isActive = item.classList.toggle('active');
+                    if (icon) icon.style.transform = isActive ? 'rotate(45deg)' : 'rotate(0)';
+                } else {
+                    item.classList.remove('active');
+                    if (icon) icon.style.transform = 'rotate(0)';
+                }
+            });
+        }
+
+        function renderPagination() {
+            const container = document.getElementById('page-numbers');
+            container.innerHTML = '';
+
+            document.getElementById('prev-btn').disabled = currentPage === 1;
+            document.getElementById('next-btn').disabled = currentPage === totalPages;
+
+            let start = Math.max(1, currentPage - 1);
+            let end = Math.min(totalPages, start + 2);
+            if (end - start < 2) start = Math.max(1, end - 2);
+
+            for (let i = start; i <= end; i++) {
+                const btn = document.createElement('button');
+                btn.textContent = i;
+                btn.className = `page-btn ${i === currentPage ? 'active' : ''}`;
+                btn.onclick = () => { currentPage = i; fetchPokemons(); };
+                container.appendChild(btn);
+            }
+        }
+
+        function changePage(delta) {
+            currentPage += delta;
+            fetchPokemons();
+        }
+
+        function changeSize() {
+            pageSize = parseInt(document.getElementById('size-select').value);
+            currentPage = 1;
+            init();
+        }
+
+        function goToPageInput() {
+            const val = parseInt(document.getElementById('page-input').value);
+            if (val >= 1 && val <= totalPages) {
+                currentPage = val;
+                fetchPokemons();
+            }
+        }
+
+        async function openDetail(id) {
+            const modal = document.getElementById('detail-modal');
+            const body = document.getElementById('modal-body');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            setTimeout(() => {
+                modal.classList.add('opacity-100');
+                modal.querySelector('.modal-content').classList.remove('scale-90');
+                modal.querySelector('.modal-content').classList.add('scale-100');
+            }, 10);
+
+            body.innerHTML = `
+                <div class="flex flex-col items-center gap-4 py-20">
+                    <div class="w-10 h-10 border-4 border-white/10 border-t-primary rounded-full animate-spin"></div>
+                </div>
+            `;
+
+            try {
+                const response = await fetch(`/api/pokemon/xml/${id}`, { headers: { 'Accept': 'application/xml' } });
+                const text = await response.text();
+                const doc = new DOMParser().parseFromString(text, "text/xml").getElementsByTagName("pokemon_detail")[0];
+
+                const name = doc.getElementsByTagName("nombre")[0].textContent;
+                const img = doc.getElementsByTagName("imageUrl")[0].textContent;
+                const h = doc.getElementsByTagName("height")[0].textContent;
+                const w = doc.getElementsByTagName("weight")[0].textContent;
+                const ab = doc.getElementsByTagName("abilities")[0].textContent.split(',');
+
+                body.innerHTML = `
+                    <h2 class="text-4xl 4xl:text-8xl font-black tracking-tight capitalize border-b border-white/5 pb-4 4xl:pb-12 w-full mb-8 4xl:mb-20 text-transparent bg-clip-text bg-gradient-to-r from-slate-100 to-slate-400">${name}</h2>
+                    <div class="relative group">
+                        <div class="absolute inset-0 bg-primary/20 blur-3xl rounded-full opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                        <img src="${img}" class="w-64 h-64 4xl:w-[600px] 4xl:h-[600px] object-contain relative transition-transform duration-700 hover:scale-110">
+                    </div>
+                    <div class="grid grid-cols-2 gap-4 4xl:gap-16 w-full mt-12 4xl:mt-32">
+                        <div class="bg-black/20 p-6 4xl:p-16 rounded-3xl 4xl:rounded-[4rem] border border-white/5">
+                            <p class="text-[10px] 4xl:text-2xl font-black tracking-widest uppercase text-slate-500 mb-1 4xl:mb-4">Height</p>
+                            <p class="text-xl 4xl:text-6xl font-bold">${h / 10} m</p>
+                        </div>
+                        <div class="bg-black/20 p-6 4xl:p-16 rounded-3xl 4xl:rounded-[4rem] border border-white/5">
+                            <p class="text-[10px] 4xl:text-2xl font-black tracking-widest uppercase text-slate-500 mb-1 4xl:mb-4">Weight</p>
+                            <p class="text-xl 4xl:text-6xl font-bold">${w / 10} kg</p>
+                        </div>
+                        <div class="col-span-2 bg-black/20 p-6 4xl:p-16 rounded-3xl 4xl:rounded-[4rem] border border-white/5">
+                            <p class="text-[10px] 4xl:text-2xl font-black tracking-widest uppercase text-slate-500 mb-4 4xl:mb-8 text-center md:text-left">Abilities</p>
+                            <div class="flex flex-wrap justify-center md:justify-start gap-2 4xl:gap-6">${ab.map(a => `<span class="bg-white/10 px-4 py-2 4xl:px-12 4xl:py-6 rounded-xl 4xl:rounded-3xl text-xs 4xl:text-3xl font-bold capitalize">${a}</span>`).join('')}</div>
+                        </div>
+                    </div>
+                `;
+            } catch (e) {
+                body.innerHTML = '<p class="text-accent py-20 font-bold">Failed to decrypt PokéData.</p>';
+            }
+        }
+
+        function closeModalDirect() {
+            const modal = document.getElementById('detail-modal');
+            const content = modal.querySelector('.modal-content');
+            modal.classList.remove('opacity-100');
+            content.classList.remove('scale-100');
+            content.classList.add('scale-90');
+            setTimeout(() => {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }, 300);
+        }
+
+        function closeModal(e) {
+            closeModalDirect();
+        }
+
+        init();
+    </script>
+</body>
+
+</html>
