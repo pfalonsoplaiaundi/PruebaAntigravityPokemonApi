@@ -164,6 +164,13 @@
         }
 
         /* The 'cordon' track highlighting could go here if needed, but keeping it simple for now */
+        
+        .stat-bar-container {
+            @apply w-full bg-white/5 h-2 rounded-full overflow-hidden mt-1;
+        }
+        .stat-bar-fill {
+            @apply h-full bg-gradient-to-r from-primary to-secondary transition-all duration-1000;
+        }
     </style>
 </head>
 
@@ -798,40 +805,106 @@
 
             try {
                 const response = await fetch(`/api/pokemon/xml/${id}`, { headers: { 'Accept': 'application/xml' } });
-                const text = await response.text();
-                const doc = new DOMParser().parseFromString(text, "text/xml").getElementsByTagName("pokemon_detail")[0];
+                if (!response.ok) throw new Error("Failed to load details");
 
-                const name = doc.getElementsByTagName("nombre")[0].textContent;
-                const img = doc.getElementsByTagName("imageUrl")[0].textContent;
-                const h = doc.getElementsByTagName("height")[0].textContent;
-                const w = doc.getElementsByTagName("weight")[0].textContent;
-                const ab = doc.getElementsByTagName("abilities")[0].textContent.split(',');
+                const text = await response.text();
+                const parser = new DOMParser();
+                const xmlDoc = parser.parseFromString(text, "text/xml");
+                const p = xmlDoc.getElementsByTagName("pokemon_detail")[0];
+
+                const getVal = (tagName, def = "") => {
+                    const el = p.getElementsByTagName(tagName)[0];
+                    return (el && el.textContent) ? el.textContent : def;
+                };
+
+                const name = getVal("nombre", "Unknown");
+                const region = getVal("region", "Unknown");
+                const image = getVal("imageUrl");
+                const height = getVal("height", "0");
+                const weight = getVal("weight", "0");
+                const types = getVal("tipos").split(',').filter(x => x);
+                const abilities = getVal("abilities").split(',').filter(x => x);
+                const hp = getVal("hp", "0");
+                const atk = getVal("attack", "0");
+                const def = getVal("defense", "0");
+                const spatk = getVal("specialAttack", "0");
+                const spdef = getVal("specialDefense", "0");
+                const speed = getVal("speed", "0");
+                const exp = getVal("baseExperience", "0");
+                const flavor = getVal("flavorText", "No Pokedex entry found for this data source.");
 
                 body.innerHTML = `
-                    <h2 class="text-4xl 4xl:text-8xl font-black tracking-tight capitalize border-b border-white/5 pb-4 4xl:pb-12 w-full mb-8 4xl:mb-20 text-transparent bg-clip-text bg-gradient-to-r from-slate-100 to-slate-400">${name}</h2>
-                    <div class="relative group">
-                        <div class="absolute inset-0 bg-primary/20 blur-3xl rounded-full opacity-0 group-hover:opacity-100 transition-opacity"></div>
-                        <img src="${img}" class="w-64 h-64 4xl:w-[600px] 4xl:h-[600px] object-contain relative transition-transform duration-700 hover:scale-110">
-                    </div>
-                    <div class="grid grid-cols-2 gap-4 4xl:gap-16 w-full mt-12 4xl:mt-32">
-                        <div class="bg-black/20 p-6 4xl:p-16 rounded-3xl 4xl:rounded-[4rem] border border-white/5">
-                            <p class="text-[10px] 4xl:text-2xl font-black tracking-widest uppercase text-slate-500 mb-1 4xl:mb-4">Height</p>
-                            <p class="text-xl 4xl:text-6xl font-bold">${h / 10} m</p>
+                    <div class="flex flex-col md:flex-row gap-12 w-full">
+                        <div class="flex-1 flex flex-col items-center">
+                            <div class="relative">
+                                <div class="absolute inset-0 bg-primary/20 blur-[100px] rounded-full"></div>
+                                <img src="${image}" class="relative w-64 h-64 4xl:w-[40rem] 4xl:h-[40rem] object-contain drop-shadow-[0_25px_25px_rgba(0,0,0,0.5)]">
+                            </div>
+                            <div class="mt-8 flex gap-2">
+                                ${types.map(t => `<span class="type-badge px-4 py-2 text-sm 4xl:text-4xl shadow-xl">${t}</span>`).join('')}
+                            </div>
+                            <div class="mt-6 p-6 bg-white/5 rounded-3xl border border-white/5 w-full">
+                                <p class="text-[10px] 4xl:text-2xl font-black uppercase tracking-widest text-slate-500 mb-2">Pokedex Entry</p>
+                                <p class="text-sm md:text-base 4xl:text-4xl text-slate-300 leading-relaxed italic">"${flavor}"</p>
+                            </div>
                         </div>
-                        <div class="bg-black/20 p-6 4xl:p-16 rounded-3xl 4xl:rounded-[4rem] border border-white/5">
-                            <p class="text-[10px] 4xl:text-2xl font-black tracking-widest uppercase text-slate-500 mb-1 4xl:mb-4">Weight</p>
-                            <p class="text-xl 4xl:text-6xl font-bold">${w / 10} kg</p>
-                        </div>
-                        <div class="col-span-2 bg-black/20 p-6 4xl:p-16 rounded-3xl 4xl:rounded-[4rem] border border-white/5">
-                            <p class="text-[10px] 4xl:text-2xl font-black tracking-widest uppercase text-slate-500 mb-4 4xl:mb-8 text-center md:text-left">Abilities</p>
-                            <div class="flex flex-wrap justify-center md:justify-start gap-2 4xl:gap-6">${ab.map(a => `<span class="bg-white/10 px-4 py-2 4xl:px-12 4xl:py-6 rounded-xl 4xl:rounded-3xl text-xs 4xl:text-3xl font-bold capitalize">${a}</span>`).join('')}</div>
+                        <div class="flex-1 flex flex-col gap-8">
+                            <div>
+                                <h2 class="text-5xl 4xl:text-9xl font-black capitalize tracking-tighter">${name}</h2>
+                                <p class="text-primary font-bold tracking-widest uppercase text-sm 4xl:text-4xl mt-2">${region} Region • ID #${id}</p>
+                            </div>
+                            
+                            <div class="grid grid-cols-2 gap-4">
+                                <div class="bg-white/5 p-4 rounded-2xl border border-white/5">
+                                    <span class="text-[8px] 4xl:text-xl font-bold uppercase text-slate-500">Height</span>
+                                    <p class="text-lg 4xl:text-4xl font-black">${(height / 10).toFixed(1)}m</p>
+                                </div>
+                                <div class="bg-white/5 p-4 rounded-2xl border border-white/5">
+                                    <span class="text-[8px] 4xl:text-xl font-bold uppercase text-slate-500">Weight</span>
+                                    <p class="text-lg 4xl:text-4xl font-black">${(weight / 10).toFixed(1)}kg</p>
+                                </div>
+                            </div>
+
+                            <div class="flex flex-col gap-4">
+                                <h3 class="text-[10px] 4xl:text-2xl font-black uppercase tracking-[0.2em] text-slate-500 border-b border-white/5 pb-2">Base Stats</h3>
+                                ${renderStat('HP', hp, 255)}
+                                ${renderStat('Attack', atk, 190)}
+                                ${renderStat('Defense', def, 230)}
+                                ${renderStat('Sp. Atk', spatk, 194)}
+                                ${renderStat('Sp. Def', spdef, 230)}
+                                ${renderStat('Speed', speed, 180)}
+                            </div>
+
+                            <div class="flex flex-col gap-4">
+                                <h3 class="text-[10px] 4xl:text-2xl font-black uppercase tracking-[0.2em] text-slate-500 border-b border-white/5 pb-2">Extra Info</h3>
+                                <div class="flex flex-wrap gap-2">
+                                    <div class="bg-black/20 px-4 py-2 rounded-xl border border-white/5 text-[10px] 4xl:text-2xl font-bold">Base EXP: <span class="text-primary">${exp}</span></div>
+                                    ${abilities.map(a => `<div class="bg-black/20 px-4 py-2 rounded-xl border border-white/5 text-[10px] 4xl:text-2xl font-bold capitalize">Ability: ${a}</div>`).join('')}
+                                </div>
+                            </div>
                         </div>
                     </div>
                 `;
-            } catch (e) {
-                body.innerHTML = '<p class="text-accent py-20 font-bold">Failed to decrypt PokéData.</p>';
+            } catch (error) {
+                body.innerHTML = `<div class="text-accent font-bold">${error.message}</div>`;
             }
         }
+
+        function renderStat(label, value, max) {
+            const percentage = Math.min(100, (value / max) * 100);
+            return `
+                <div class="flex flex-col gap-1">
+                    <div class="flex justify-between text-[10px] 4xl:text-2xl font-bold">
+                        <span class="text-slate-400">${label}</span>
+                        <span class="text-slate-100">${value}</span>
+                    </div>
+                    <div class="stat-bar-container">
+                        <div class="stat-bar-fill" style="width: ${percentage}%"></div>
+                    </div>
+                </div>
+            `;
+        }
+
 
         function closeModalDirect() {
             const modal = document.getElementById('detail-modal');
